@@ -24,13 +24,11 @@ By intertwining **Hybrid Retrieval-Augmented Generation (GraphRAG + FAISS)** wit
 
 ## System Architecture
 
-Our architecture is built on a modular pipeline designed for strict factual integrity:
+<p align="center">
 
-1. **Input Processing Module:** Extracts text via PyMuPDF and Tesseract OCR.
-2. **Knowledge Base Construction:** Chunks text and generates dense embeddings (BGE Models).
-3. **Retrieval Module:** Uses CrossEncoder-assisted reranking to fetch Top-K contexts.
-4. **Content Generator:** Local LLMs draft the content section-by-section.
-5. **Confidence Evaluator:** Performs structural, citation, and factual consistency checks using SciFact/MNLI datasets.
+<img src="figures/architecture.png" width="1000">
+
+</p>
 
 ---
 
