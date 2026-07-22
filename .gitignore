@@ -1,0 +1,30 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python Byte-compiled / Optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment Variables (Secrets & API Keys)
+.env
+.env.local
+
+# Vector Databases & Embeddings (Avoid uploading massive data files)
+*.faiss
+*.index
+
+# Local LLM weights (Avoid uploading massive models if downloaded here)
+*.gguf
+*.bin
+*.safetensors
+
+# Streamlit Cache
+.streamlit/
+
+# OS generated files
+.DS_Store
+Thumbs.db
