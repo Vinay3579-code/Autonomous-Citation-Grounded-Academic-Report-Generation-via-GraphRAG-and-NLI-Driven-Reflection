@@ -4,7 +4,6 @@
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 ![FAISS](https://img.shields.io/badge/VectorStore-FAISS-green)
 ![DeBERTa](https://img.shields.io/badge/NLI-DeBERTa-yellow)
-![License](https://img.shields.io/badge/License-MIT-purple)
 
 Welcome to the **EdgeAI-RAG-Agent** repository. This project is a state-of-the-art autonomous AI framework designed to generate deeply structured, thoroughly cited, and factually verified academic reports. 
 
