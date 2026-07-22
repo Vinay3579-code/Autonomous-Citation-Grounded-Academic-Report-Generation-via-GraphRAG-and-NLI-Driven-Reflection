@@ -4,14 +4,15 @@
 ![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 ![FAISS](https://img.shields.io/badge/VectorStore-FAISS-green)
 ![DeBERTa](https://img.shields.io/badge/NLI-DeBERTa-yellow)
+![License](https://img.shields.io/badge/License-MIT-purple)
 
-This project is a state-of-the-art autonomous AI framework designed to generate deeply structured, thoroughly cited, and factually verified academic reports. 
+Welcome to the **EdgeAI-RAG-Agent** repository. This project is a state-of-the-art autonomous AI framework designed to generate deeply structured, thoroughly cited, and factually verified academic reports. 
 
 By intertwining **Hybrid Retrieval-Augmented Generation (GraphRAG + FAISS)** with a strict **Natural Language Inference (NLI) reflection loop**, this system mathematically verifies its own outputs to eliminate AI hallucinations and ensure rigorous academic standards.
 
 ---
 
-## Key Features
+## 🌟 Key Features
 
 - **Hierarchical Planning:** Automatically sections the report into standard academic chapters (Abstract, Introduction, Literature Review, Methodology, Results, Conclusion).
 - **Hybrid Retrieval (GraphRAG + FAISS):** Parses multimodal inputs (PDFs, Images via OCR) and performs deep semantic retrieval and entity linking.
@@ -21,17 +22,19 @@ By intertwining **Hybrid Retrieval-Augmented Generation (GraphRAG + FAISS)** wit
 
 ---
 
-## System Architecture
+## 🏗️ System Architecture
 
-<p align="center">
+Our architecture is built on a modular pipeline designed for strict factual integrity:
 
-<img src="figures/architecture.png" width="1000">
-
-</p>
+1. **Input Processing Module:** Extracts text via PyMuPDF and Tesseract OCR.
+2. **Knowledge Base Construction:** Chunks text and generates dense embeddings (BGE Models).
+3. **Retrieval Module:** Uses CrossEncoder-assisted reranking to fetch Top-K contexts.
+4. **Content Generator:** Local LLMs draft the content section-by-section.
+5. **Confidence Evaluator:** Performs structural, citation, and factual consistency checks using SciFact/MNLI datasets.
 
 ---
 
-## Installation & Setup
+## 🛠️ Installation & Setup
 
 ### 1. Clone the Repository
 ```bash
@@ -59,7 +62,7 @@ GOOGLE_API_KEY=your_api_key_here
 
 ---
 
-## Usage
+## 🚀 Usage
 
 Launch the interactive Streamlit interface:
 ```bash
@@ -72,7 +75,7 @@ streamlit run app.py
 
 ---
 
-## Dataset Evaluation (For Academic Testing)
+## 📊 Dataset Evaluation (For Academic Testing)
 
 This architecture is rigorously benchmarked on standard QA and NLI datasets:
 - **Retrieval:** `arXiv`, `S20RC`

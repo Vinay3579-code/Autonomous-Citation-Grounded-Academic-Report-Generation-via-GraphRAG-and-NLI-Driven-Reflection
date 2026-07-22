@@ -28,3 +28,7 @@ __pycache__/
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Ignored local files
+docs/
+assets/
