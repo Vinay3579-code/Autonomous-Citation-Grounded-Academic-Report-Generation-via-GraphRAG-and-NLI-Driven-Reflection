@@ -5,7 +5,7 @@
 ![FAISS](https://img.shields.io/badge/VectorStore-FAISS-green)
 ![DeBERTa](https://img.shields.io/badge/NLI-DeBERTa-yellow)
 
-Welcome to the **EdgeAI-RAG-Agent** repository. This project is a state-of-the-art autonomous AI framework designed to generate deeply structured, thoroughly cited, and factually verified academic reports. 
+This project is a state-of-the-art autonomous AI framework designed to generate deeply structured, thoroughly cited, and factually verified academic reports. 
 
 By intertwining **Hybrid Retrieval-Augmented Generation (GraphRAG + FAISS)** with a strict **Natural Language Inference (NLI) reflection loop**, this system mathematically verifies its own outputs to eliminate AI hallucinations and ensure rigorous academic standards.
 
