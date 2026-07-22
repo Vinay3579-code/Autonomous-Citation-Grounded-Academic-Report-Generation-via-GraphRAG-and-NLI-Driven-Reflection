@@ -12,7 +12,7 @@ By intertwining **Hybrid Retrieval-Augmented Generation (GraphRAG + FAISS)** wit
 
 ---
 
-## 🌟 Key Features
+## Key Features
 
 - **Hierarchical Planning:** Automatically sections the report into standard academic chapters (Abstract, Introduction, Literature Review, Methodology, Results, Conclusion).
 - **Hybrid Retrieval (GraphRAG + FAISS):** Parses multimodal inputs (PDFs, Images via OCR) and performs deep semantic retrieval and entity linking.
@@ -22,7 +22,7 @@ By intertwining **Hybrid Retrieval-Augmented Generation (GraphRAG + FAISS)** wit
 
 ---
 
-## 🏗️ System Architecture
+## System Architecture
 
 Our architecture is built on a modular pipeline designed for strict factual integrity:
 
@@ -34,7 +34,7 @@ Our architecture is built on a modular pipeline designed for strict factual inte
 
 ---
 
-## 🛠️ Installation & Setup
+## Installation & Setup
 
 ### 1. Clone the Repository
 ```bash
@@ -62,7 +62,7 @@ GOOGLE_API_KEY=your_api_key_here
 
 ---
 
-## 🚀 Usage
+## Usage
 
 Launch the interactive Streamlit interface:
 ```bash
@@ -75,7 +75,7 @@ streamlit run app.py
 
 ---
 
-## 📊 Dataset Evaluation (For Academic Testing)
+## Dataset Evaluation (For Academic Testing)
 
 This architecture is rigorously benchmarked on standard QA and NLI datasets:
 - **Retrieval:** `arXiv`, `S20RC`
