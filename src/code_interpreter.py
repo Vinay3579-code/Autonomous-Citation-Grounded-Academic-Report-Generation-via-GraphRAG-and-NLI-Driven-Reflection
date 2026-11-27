@@ -1,119 +1,252 @@
+"""Safe CSV Exploratory Data Analysis (EDA) and visualization engine.
+
+Replaces the legacy broken Docker `--network none` + `pip install` execution path
+with a fast, deterministic, zero-arbitrary-code-execution pandas/matplotlib
+statistical analyzer, plus optional AST-validated Docker execution against a
+pre-built offline sandbox image.
+"""
+
+from __future__ import annotations
+
+import ast
 import os
+import shutil
 import subprocess
 import tempfile
-import re
-from src.llm_factory import get_llm, format_chat_prompt
+from pathlib import Path
+
+from src.config import config, get_logger
+from src.llm_factory import BaseLLMClient
+
+logger = get_logger(__name__)
+
+_FORBIDDEN_IMPORTS = {
+    "os",
+    "sys",
+    "subprocess",
+    "shutil",
+    "socket",
+    "urllib",
+    "requests",
+    "httpx",
+    "pathlib",
+    "ctypes",
+    "importlib",
+}
+_FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__", "open", "system", "popen"}
+
+
+def validate_python_ast(code: str) -> tuple[bool, str]:
+    """Verify generated Python code contains no unsafe imports or builtins."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as exc:
+        return False, f"Syntax error in generated script: {exc}"
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root in _FORBIDDEN_IMPORTS:
+                    return False, f"Forbidden import: {root}"
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            root = node.module.split(".")[0]
+            if root in _FORBIDDEN_IMPORTS:
+                return False, f"Forbidden import from: {root}"
+        elif isinstance(node, ast.Call):
+            func_name = ""
+            if isinstance(node.func, ast.Name):
+                func_name = node.func.id
+            elif isinstance(node.func, ast.Attribute):
+                func_name = node.func.attr
+            if func_name in _FORBIDDEN_CALLS:
+                return False, f"Forbidden call: {func_name}"
+    return True, "ok"
+
 
 class CodeInterpreter:
-    """Autonomous Code Execution for analyzing CSV datasets."""
-    
-    def __init__(self, output_dir=None):
-        self.output_dir = output_dir or tempfile.mkdtemp(prefix='interpreter_out_')
-        os.makedirs(self.output_dir, exist_ok=True)
-        
-    def analyze_csv(self, csv_path: str, topic: str):
-        """Generates and executes Python code to analyze a CSV file."""
-        print(f"\n[Code Interpreter] Analyzing dataset: {csv_path}")
-        
-        # 1. Read headers of CSV to give context to LLM
+    """Safe statistical analyzer and chart generator for uploaded CSV datasets."""
+
+    def __init__(
+        self,
+        output_dir: str | Path | None = None,
+        llm: BaseLLMClient | None = None,
+    ) -> None:
+        self.output_dir = Path(output_dir or tempfile.mkdtemp(prefix="interpreter_out_"))
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.llm = llm
+
+    def _deterministic_eda(self, csv_path: Path, topic: str) -> tuple[str | None, str]:
+        """Run safe, deterministic pandas + matplotlib statistical profiling."""
         try:
+            import matplotlib
+
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
             import pandas as pd
-            df = pd.read_csv(csv_path, nrows=5)
-            headers = ", ".join(df.columns)
-            sample_data = df.head(2).to_string()
-        except ImportError:
-            print("[Code Interpreter] Error: pandas is not installed. Run 'pip install pandas'.")
-            return None, "Missing dependency: pandas"
-        except Exception as e:
-            print(f"[Code Interpreter] Failed to read CSV: {e}")
-            return None, str(e)
-            
-        # 2. Prompt LLM to write code
-        system_msg = "You are an expert Python data scientist. Output ONLY pure, valid Python code. Do not include markdown backticks (```) or any explanations."
-        
-        plot_path = os.path.join(self.output_dir, "analysis_plot.png").replace('\\', '/')
-        
-        user_msg = f"""
-Write a Python script using pandas and matplotlib to analyze a dataset related to: '{topic}'.
-The CSV file path is: '{csv_path.replace('\\', '/')}'
-The headers are: {headers}
-Sample data:
-{sample_data}
+        except ImportError as exc:
+            logger.warning("pandas/matplotlib unavailable for CSV analysis: %s", exc)
+            return None, f"CSV profiling skipped (missing dependency: {exc})"
 
-Instructions:
-1. Load the CSV using pandas.
-2. Generate an insightful statistical visualization (e.g., correlation heatmap, bar chart, or scatter plot) based on the numerical columns.
-3. Save the plot to EXACTLY this path: '{plot_path}'
-4. Print a 2-sentence summary of the statistical trends found in the data.
-
-ONLY output pure Python code. No backticks. No markdown.
-"""
-        llm = get_llm()
-        if not llm: 
-            return None, "LLM not available for code execution."
-        
-        print("[Code Interpreter] Prompting LLM to write analysis script...")
-        prompt = format_chat_prompt(system_msg, user_msg)
-        code_response = llm(prompt)
-        
-        # Clean the code (remove backticks if LLM disobeyed)
-        code = code_response.replace("```python", "").replace("```", "").strip()
-        
-        # Ensure imports exist
-        if "import pandas as pd" not in code:
-            code = "import pandas as pd\n" + code
-        if "import matplotlib.pyplot as plt" not in code:
-            code = "import matplotlib.pyplot as plt\n" + code
-            
-        # 3. Execute the code safely in a Docker Sandbox
-        script_path = os.path.join(self.output_dir, "generated_script.py")
-        with open(script_path, "w", encoding="utf-8") as f:
-            f.write(code)
-            
-        print("[Code Interpreter] Executing LLM-generated script in secure Docker sandbox...")
         try:
-            # Mount the output directory to /app in the container
-            host_dir = os.path.abspath(self.output_dir).replace('\\', '/')
-            
-            docker_cmd = [
-                "docker", "run", "--rm",
-                "--network", "none", # Block internet access
-                "--memory", "1g",    # Max 1GB RAM
-                "--cpus", "1.0",     # Max 1 CPU core
-                "-v", f"{host_dir}:/app",
-                "-w", "/app",
-                "python:3.10-slim",
-                "sh", "-c", "pip install pandas matplotlib > /dev/null 2>&1 && python generated_script.py"
-            ]
-            
-            result = subprocess.run(
-                docker_cmd, 
-                capture_output=True, 
-                text=True, 
-                timeout=45 # 45 sec timeout (includes pip install time)
-            )
-            
-            output_text = result.stdout.strip()
-            if result.returncode != 0:
-                print(f"[Code Interpreter] Code execution error:\n{result.stderr}")
-                return None, f"Code failed to execute: {result.stderr[:200]}"
-                
-            # Check if plot was generated
-            generated_plot = plot_path if os.path.exists(plot_path) else None
-            
-            if generated_plot:
-                print("[Code Interpreter] Successfully generated statistical plot!")
+            df = pd.read_csv(csv_path)
+        except UnicodeDecodeError:
+            df = pd.read_csv(csv_path, encoding="latin-1")
+        except Exception as exc:  # noqa: BLE001
+            return None, f"Failed to parse CSV '{csv_path.name}': {exc}"
+
+        rows, cols = df.shape
+        numeric_cols = df.select_dtypes(include="number").columns.tolist()
+        cat_cols = df.select_dtypes(exclude="number").columns.tolist()
+        missing_total = int(df.isna().sum().sum())
+
+        lines = [
+            f"Dataset Shape: {rows:,} rows x {cols} columns ({missing_total:,} missing cells).",
+            f"Numeric Columns ({len(numeric_cols)}): {', '.join(numeric_cols[:10]) or 'None'}.",
+            f"Categorical Columns ({len(cat_cols)}): {', '.join(cat_cols[:10]) or 'None'}.",
+        ]
+
+        if numeric_cols:
+            desc = df[numeric_cols].describe().round(3)
+            lines.append("Summary Statistics (mean / std / min / max):")
+            for col in numeric_cols[:6]:
+                stats = desc[col]
+                lines.append(
+                    f"  - {col}: mean={stats['mean']}, std={stats['std']}, "
+                    f"min={stats['min']}, max={stats['max']}"
+                )
+
+        # Compute strongest numeric correlation if >= 2 numeric columns
+        corr_matrix = None
+        if len(numeric_cols) >= 2:
+            corr_matrix = df[numeric_cols].corr(numeric_only=True)
+            best_pair: tuple[str, str, float] | None = None
+            for i, c1 in enumerate(numeric_cols):
+                for c2 in numeric_cols[i + 1 :]:
+                    val = corr_matrix.loc[c1, c2]
+                    if pd.notna(val) and (best_pair is None or abs(val) > abs(best_pair[2])):
+                        best_pair = (c1, c2, float(val))
+            if best_pair is not None:
+                lines.append(
+                    f"Strongest Linear Correlation: '{best_pair[0]}' vs '{best_pair[1]}' "
+                    f"(Pearson r = {best_pair[2]:.3f})."
+                )
+
+        # Generate a clean publication-grade plot
+        plot_path = self.output_dir / f"{csv_path.stem}_eda.png"
+        try:
+            fig, ax = plt.subplots(figsize=(8, 4.8))
+            fig.patch.set_facecolor("#FAFAFA")
+            ax.set_facecolor("#FAFAFA")
+
+            if corr_matrix is not None and len(numeric_cols) >= 2:
+                top_cols = numeric_cols[:8]
+                sub_corr = corr_matrix.loc[top_cols, top_cols]
+                im = ax.imshow(sub_corr.values, cmap="coolwarm", vmin=-1, vmax=1)
+                ax.set_xticks(range(len(top_cols)))
+                ax.set_yticks(range(len(top_cols)))
+                ax.set_xticklabels(top_cols, rotation=35, ha="right", fontsize=8)
+                ax.set_yticklabels(top_cols, fontsize=8)
+                for r in range(len(top_cols)):
+                    for c in range(len(top_cols)):
+                        ax.text(
+                            c,
+                            r,
+                            f"{sub_corr.values[r, c]:.2f}",
+                            ha="center",
+                            va="center",
+                            fontsize=7,
+                            color="#111111",
+                        )
+                fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+                ax.set_title(f"Feature Correlation Matrix ({csv_path.name})", fontsize=11, pad=10)
+            elif len(numeric_cols) == 1:
+                col = numeric_cols[0]
+                df[col].dropna().plot(kind="hist", bins=20, ax=ax, color="#1565C0", edgecolor="white")
+                ax.set_title(f"Distribution of {col} ({csv_path.name})", fontsize=11)
+                ax.set_xlabel(col)
+                ax.set_ylabel("Frequency")
+            elif cat_cols:
+                col = cat_cols[0]
+                counts = df[col].astype(str).value_counts().head(10)
+                counts.plot(kind="bar", ax=ax, color="#2E7D32")
+                ax.set_title(f"Top Categories in {col} ({csv_path.name})", fontsize=11)
+                ax.set_ylabel("Count")
+                plt.xticks(rotation=30, ha="right", fontsize=8)
             else:
-                print("[Code Interpreter] Script ran but no plot was saved.")
-                
-            return generated_plot, output_text
-            
-        except subprocess.TimeoutExpired:
-            print("[Code Interpreter] Code execution timed out (exceeded 45s container limit).")
-            return None, "Code execution timed out after 45 seconds. Killed container."
-        except FileNotFoundError:
-            print("[Code Interpreter] ERROR: Docker is not installed or not running on the host!")
-            return None, "Host lacks Docker infrastructure for secure sandboxing."
-        except Exception as e:
-            print(f"[Code Interpreter] Execution failed: {e}")
-            return None, str(e)
+                plt.close(fig)
+                return None, "\n".join(lines)
+
+            fig.tight_layout()
+            fig.savefig(plot_path, dpi=150, bbox_inches="tight")
+            plt.close(fig)
+            return str(plot_path), "\n".join(lines)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Failed generating CSV EDA plot: %s", exc)
+            return None, "\n".join(lines)
+
+    def _docker_sandbox_eda(self, csv_path: Path, topic: str) -> tuple[str | None, str]:
+        """Optional offline Docker execution against a pre-built image containing pandas+matplotlib."""
+        if self.llm is None:
+            return self._deterministic_eda(csv_path, topic)
+
+        sandbox_image = os.getenv("CODE_SANDBOX_IMAGE", "report-agent-sandbox:latest")
+        copied_csv = self.output_dir / "dataset.csv"
+        shutil.copy2(csv_path, copied_csv)
+
+        import pandas as pd
+
+        df_head = pd.read_csv(copied_csv, nrows=5)
+        system_msg = (
+            "Write pure Python code using ONLY pandas and matplotlib.pyplot. "
+            "No markdown backticks, no os/sys/subprocess imports."
+        )
+        user_msg = (
+            f"Analyze '/app/dataset.csv' for topic '{topic}'.\n"
+            f"Columns: {', '.join(df_head.columns)}\n"
+            "Save one matplotlib chart to '/app/analysis_plot.png' and print a concise 2-sentence summary."
+        )
+        code = self.llm.generate(system_msg, user_msg, temperature=0.0, max_output_tokens=500)
+        code = code.replace("```python", "").replace("```", "").strip()
+
+        is_safe, reason = validate_python_ast(code)
+        if not is_safe:
+            logger.warning("AST check rejected generated script (%s); using deterministic EDA.", reason)
+            return self._deterministic_eda(csv_path, topic)
+
+        script_path = self.output_dir / "generated_script.py"
+        script_path.write_text(
+            "import matplotlib\nmatplotlib.use('Agg')\n" + code,
+            encoding="utf-8",
+        )
+
+        host_dir = str(self.output_dir.resolve()).replace("\\", "/")
+        cmd = [
+            "docker", "run", "--rm",
+            "--network", "none",
+            "--memory", "1g",
+            "--cpus", "1.0",
+            "-v", f"{host_dir}:/app",
+            "-w", "/app",
+            sandbox_image,
+            "python", "generated_script.py",
+        ]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
+            if proc.returncode != 0:
+                logger.warning("Docker sandbox failed (%s); falling back to deterministic EDA.", proc.stderr[:200])
+                return self._deterministic_eda(csv_path, topic)
+            plot_file = self.output_dir / "analysis_plot.png"
+            return (str(plot_file) if plot_file.exists() else None), proc.stdout.strip()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Docker sandbox unavailable (%s); falling back to deterministic EDA.", exc)
+            return self._deterministic_eda(csv_path, topic)
+
+    def analyze_csv(self, csv_path: str | Path, topic: str = "") -> tuple[str | None, str]:
+        """Analyze a CSV file and return ``(plot_path, summary_text)``."""
+        path = Path(csv_path)
+        if not path.exists():
+            return None, f"CSV file not found: {path}"
+        if config.enable_docker_sandbox:
+            return self._docker_sandbox_eda(path, topic)
+        return self._deterministic_eda(path, topic)

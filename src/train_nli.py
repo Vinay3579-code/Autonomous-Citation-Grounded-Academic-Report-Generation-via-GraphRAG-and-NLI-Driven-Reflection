@@ -1,9 +1,10 @@
 import os
-import torch
+
 import numpy as np
+import torch
+from datasets import Dataset, load_dataset
 from sklearn.metrics import accuracy_score
-from datasets import load_dataset, Dataset
-from transformers import AutoTokenizer, AutoModelForSequenceClassification, TrainingArguments, Trainer
+from transformers import AutoModelForSequenceClassification, AutoTokenizer, Trainer, TrainingArguments
 
 # Configuration
 MODEL_NAME = "microsoft/deberta-base-mnli"
@@ -53,20 +54,12 @@ def prepare_scifact_nli():
         # evidence_list is typically a list of dictionaries with 'doc_id', 'sentences', 'label'
         # Let's iterate over cited_doc_ids to find neutral examples, and evidence_list for positive/negative.
         cited_docs = [str(_id) for _id in item.get('cited_doc_ids', [])]
-        
-        has_evidence = False
-        
+
         # We try handling 'evidence_list' if it exists in the HF layout
         if 'evidence_list' in item and len(item['evidence_list']) > 0:
             for ev in item['evidence_list']:
-                # The structure depends strictly on the HF wrapper, typically dict with fields:
-                # We will just parse the raw dicts or string to be extremely safe.
                 doc_target = str(ev.get('doc_id', ''))
-                if not doc_target:
-                    # Some versions use a dict, some use a dictionary of lists. Let's handle the safest path.
-                    pass
-                else:    
-                    has_evidence = True
+                if doc_target:
                     evidence_str = corpus_dict.get(doc_target, "")
                     label_str = "SUPPORT" # Default fallback
                     # Check if 'label' key exists
@@ -111,7 +104,7 @@ def prepare_scifact_nli():
 def train():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     
-    print(f"Initializing SciFact NLI Dataset...")
+    print("Initializing SciFact NLI Dataset...")
     train_ds, val_ds = prepare_scifact_nli()
     print(f"Train samples: {len(train_ds)}, Val samples: {len(val_ds)}")
     

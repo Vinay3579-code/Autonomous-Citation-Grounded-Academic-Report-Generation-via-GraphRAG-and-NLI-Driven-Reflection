@@ -1,34 +1,48 @@
-# Virtual Environment
+# Virtual Environments
 .venv/
 venv/
 ENV/
 env/
 
-# Python Byte-compiled / Optimized / DLL files
+# Python Bytecode & Caches
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
 
-# Environment Variables (Secrets & API Keys)
+# Secrets & Environment Variables
 .env
 .env.local
+.env.*.local
 
-# Vector Databases & Embeddings (Avoid uploading massive data files)
+# Runtime Artifacts, History & Local Caches
+history/
+search_cache.db
+*.sqlite
+*.db
+
+# Vector Stores & Model Weights
 *.faiss
 *.index
-
-# Local LLM weights (Avoid uploading massive models if downloaded here)
 *.gguf
 *.bin
 *.safetensors
+models/
 
-# Streamlit Cache
+# Streamlit & IDE
 .streamlit/
+.vscode/
+.idea/
 
-# OS generated files
+# OS Metadata
 .DS_Store
 Thumbs.db
 
-# Ignored local files
+# Local non-code docs/assets
 docs/
 assets/

@@ -1,24 +1,46 @@
-fastapi==0.111.0
-uvicorn==0.30.1
-streamlit==1.36.0
-faiss-cpu==1.8.0.post1
-langchain==0.2.6
-langchain-community==0.2.6
-langchain-core==0.2.11
-langchain-huggingface==0.0.3
-langchain-google-genai==1.0.7
-sentence-transformers==3.0.1
-transformers==4.42.3
-torch==2.3.1
-pydantic==2.8.0
-python-dotenv==1.0.1
-duckduckgo-search==6.1.7
-PyPDF2==3.0.1
-datasets
-accelerate
-scikit-learn
-evaluate
-pytesseract
-pdf2image
-Pillow
-python-docx
+# Core LLM & Vision (Google Gemini official SDK)
+google-genai>=1.10.0
+httpx>=0.27.0
+
+# Web UI & REST API
+streamlit>=1.38.0
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
+# RAG, Embeddings, GraphRAG & NLI Verification
+langchain-core>=0.3.0
+langchain-community>=0.3.0
+langchain-text-splitters>=0.3.0
+langchain-huggingface>=0.1.0
+faiss-cpu>=1.8.0
+sentence-transformers>=3.0.0
+transformers>=4.44.0
+torch>=2.3.0
+networkx>=3.2
+
+# Multimodal Ingestion, Data Analysis & Diagrams
+pypdf>=4.3.0
+pandas>=2.2.0
+matplotlib>=3.9.0
+Pillow>=10.4.0
+duckduckgo-search>=6.2.0
+
+# Multi-Format Exporters (Word & Pure-Python PDF)
+python-docx>=1.1.2
+fpdf2>=2.8.0
+
+# Config & Validation
+pydantic>=2.8.0
+python-dotenv>=1.0.1
+
+# Optional OCR & NLI Fine-Tuning
+pytesseract>=0.3.10
+pdf2image>=1.17.0
+datasets>=2.20.0
+accelerate>=0.33.0
+scikit-learn>=1.5.0
+
+# Dev & Testing
+pytest>=8.3.0
+ruff>=0.6.0
